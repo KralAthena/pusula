@@ -1,0 +1,193 @@
+openapi: 3.0.3
+info:
+  title: Pusula API
+  version: 1.0.0
+  description: Harcama takip API - login, refresh, balance, transactions, events.
+
+servers:
+  - url: http://localhost:8080
+    description: Local
+
+paths:
+  /v1:
+    get:
+      summary: API root
+      responses:
+        '200':
+          description: Service info
+  /v1/auth/login:
+    post:
+      summary: Login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          description: Invalid credentials
+  /v1/auth/refresh:
+    post:
+      summary: Refresh access token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+      responses:
+        '200':
+          description: New tokens
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefreshResponse'
+        '401':
+          description: Invalid or expired refresh token
+  /v1/tenants/{tenantId}/balance:
+    get:
+      summary: Get tenant balance
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Balance
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BalanceResponse'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden (tenant mismatch)
+  /v1/tenants/{tenantId}/transactions:
+    get:
+      summary: List last 50 transactions
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Transaction list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionsResponse'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /v1/tenants/{tenantId}/events:
+    post:
+      summary: Create event (expense/income)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventRequest'
+      responses:
+        '201':
+          description: Created
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /health:
+    get:
+      summary: Health check
+      responses:
+        '200':
+          description: OK
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string }
+    LoginResponse:
+      type: object
+      properties:
+        accessToken: { type: string }
+        refreshToken: { type: string }
+        userId: { type: string }
+        tenantId: { type: string, format: uuid }
+    RefreshRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken: { type: string }
+    RefreshResponse:
+      type: object
+      properties:
+        accessToken: { type: string }
+        refreshToken: { type: string }
+    BalanceResponse:
+      type: object
+      properties:
+        balance: { type: number }
+    TransactionsResponse:
+      type: object
+      properties:
+        transactions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Transaction'
+    Transaction:
+      type: object
+      properties:
+        id: { type: string }
+        tenantId: { type: string }
+        userId: { type: string }
+        type: { type: string, enum: [EXPENSE, INCOME] }
+        amount: { type: number }
+        category: { type: string }
+        createdAt: { type: string, format: date-time }
+    EventRequest:
+      type: object
+      required: [type, payload]
+      properties:
+        type: { type: string, enum: [EXPENSE, INCOME] }
+        payload:
+          type: object
+          required: [amount, category]
+          properties:
+            amount: { type: number }
+            category: { type: string }

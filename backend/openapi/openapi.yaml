@@ -1,0 +1,92 @@
+openapi: 3.0.0
+info:
+  title: Pusula Mobile SaaS Backend
+  version: 0.1.0
+  description: Financial tracking, core API and user authentication microservice.
+servers:
+  - url: http://localhost:8080
+paths:
+  /v1/auth/login:
+    post:
+      summary: Login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+      responses:
+        "200":
+          description: Tokens
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accessToken: { type: string }
+                  refreshToken: { type: string }
+  /v1/auth/register:
+    post:
+      summary: Register a new user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, name]
+              properties:
+                name: { type: string }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+      responses:
+        "201":
+          description: Created
+  /v1/tenants:
+    post:
+      summary: Create a new tenant/workspace
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+      responses:
+        "201":
+          description: Created
+  /v1/tenants/{tenantId}/events:
+    post:
+      summary: Send a tracking event (Financial)
+      parameters:
+        - in: path
+          name: tenantId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, payload]
+              properties:
+                type: { type: string, example: "EXPENSE_ADDED" }
+                payload: { type: object }
+      responses:
+        "201":
+          description: Event logged
+  /healthz:
+    get:
+      summary: Health check
+      responses:
+        "200":
+          description: Status OK
